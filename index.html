@@ -714,7 +714,7 @@
     </div>
   </div>
   <div style="display:flex;gap:8px;align-items:center;">
-    <div class="badge">v1.15</div>
+    <div class="badge">v1.16</div>
     <button class="help-btn" onclick="toggleHelp()" title="How to use this app">? Help</button>
   </div>
 </header>
@@ -899,7 +899,7 @@
       <div class="field-group">
         <label for="cfgEnrMax">Enrichment max length (characters)</label>
         <input type="number" id="cfgEnrMax" value="30" min="5" max="200">
-        <div class="field-help">How much of Enrichment-1/2 the Kotak payment advice shows. 30 is an assumption: set it to Kotak's limit, or to where your advice was cut off.</div>
+        <div class="field-help">The per-field limit. The invoice no and narration carry over into the next Enrichment fields when longer, instead of being cut off. 30 is an assumption: set it to Kotak's per-field limit, or to where your advice was cut off.</div>
       </div>
       <div class="field-group">
         <label>Payment review memory (learns from your downloads)</label>
@@ -926,7 +926,6 @@
       <div class="preview-header-left">
         <div class="preview-title">Converted Payment Rows</div>
         <div class="count-badge" id="rowCount">0 rows</div>
-        <span class="count-badge batch-badge" id="batchBadge" title="Batch code: a fingerprint of the exact bank file. The checker opens the downloaded TXT here and must see the same code as in the email."></span>
         <span class="edit-badge" id="editBadge">edited</span>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
@@ -948,7 +947,7 @@
             <th>Pay Date</th>
             <th>Debit A/C</th>
             <th>Enr-1 (Inv No)</th>
-            <th>Enrichment-2 (Purpose)</th>
+            <th>Narration (TDS)</th>
             <th></th>
           </tr>
         </thead>
@@ -1091,7 +1090,7 @@
       <div class="map-row"><span class="map-from">Posting Date</span><span class="map-arrow">→</span><span class="map-to">Payment_Date</span></div>
       <div class="map-row"><span class="map-from">CC + Supplier Email (V) + Creator (AF)</span><span class="map-arrow">→</span><span class="map-to">Beneficiary_Email</span></div>
       <div class="map-row"><span class="map-from">Supplier Invoice No (col H)</span><span class="map-arrow">→</span><span class="map-to">Enrichment_1</span></div>
-      <div class="map-row"><span class="map-from">Purpose / Narration</span><span class="map-arrow">→</span><span class="map-to">Enrichment_2</span></div>
+      <div class="map-row"><span class="map-from">Narration (TDS detail)</span><span class="map-arrow">→</span><span class="map-to">Enrichment_2+</span></div>
     </div>
   </div>
 </main>
@@ -1212,9 +1211,9 @@
         <h3><span class="h-icon">&#x1F51F;</span> Email Approval Template</h3>
         <p>After uploading, an approval email is auto-generated with a table of all payments. It follows the maker and checker process in two steps:</p>
         <ol>
-          <li><strong>Step 1 · For checking:</strong> the maker (Hetal Chauhan) downloads the TXT and sends a "For Checking" email to the checkers (Vipin Nair, Purushottam Nagla). The email shows the <strong>batch code</strong> and "Prepared by".</li>
-          <li>The checker opens that downloaded TXT in this app (drop the .txt on the upload area). The batch code beside the row count must match the code in the email: any change to any payment gives a different code. The checks run on the file too.</li>
-          <li><strong>Step 2 · For final approval:</strong> the checker switches to Step 2 and sends the approval email to Amitkumar, with "Prepared by" and "Checked by" lines and the same batch code.</li>
+          <li><strong>Step 1 · For checking:</strong> the maker (Hetal Chauhan) downloads the TXT and sends a "For Checking" email to the checker (Purushottam Nagla for Non-FCRA, Vipin Nair for FCRA).</li>
+          <li>The checker opens that downloaded TXT in this app (drop the .txt on the upload area) to re-run all the checks on the exact file before approving.</li>
+          <li><strong>Step 2 · For final approval:</strong> the checker switches to Step 2 and sends the approval email to Amitkumar.</li>
         </ol>
         <p>Pick the step with the two buttons at the top of the panel. The <strong>Maker</strong> is Hetal Chauhan and the <strong>Checker</strong> is Purushottam Nagla for Non-FCRA or Vipin Nair for FCRA. If someone is on leave, pick another name or "Other…" and type it; Step 1's Gmail To follows the checker (type the address for Other). These choices go back to the defaults next time.</p>
         <p>The email's Project column shows only the head cost centre: the text before the first "-" or ":" (e.g. "Designated Fund -Seed Support &amp; Portfolio Management Fund" shows as "Designated Fund", "JBF - Grant" as "JBF").</p>
@@ -1250,8 +1249,8 @@
       <div class="help-section">
         <h3><span class="h-icon">&#x1F6E1;&#xFE0F;</span> Enrichment, Vendor Memory and IFSC Lookup</h3>
         <dl class="help-grid">
-          <dt>Enrichment length</dt>
-          <dd>The payment advice shows only part of a long Enrichment. Enrichment-2 now starts from the cleaned purpose ("Being" and the TDS part removed) and common words are shortened until it fits ("Financial Assistance" → "Fin Asst", "Reimbursement" → "Reimb", "September" → "Sep"). Anything still longer than <strong>Enrichment max length</strong> (Payment Configuration, 30 by default) gets a warning. Set the maximum to Kotak's limit, or to where your advice was cut off.</dd>
+          <dt>Narration (Enrichment)</dt>
+          <dd>Enrichment-1 holds the <strong>invoice number</strong>; the narration (Enrichment-2 onward) holds the <strong>TDS detail only</strong> — the "TDS …" part of the ERP purpose, or the TDS amount — and the descriptive text is dropped. When the invoice no or narration is longer than <strong>Enrichment max length</strong> (Payment Configuration, 30 by default), it <strong>carries over</strong> into the next Enrichment fields instead of being cut off. Set the maximum to Kotak's per-field limit.</dd>
           <dt>Payment review (learns from history)</dt>
           <dd>After every download, this browser remembers each vendor's account, IFSC, amounts and invoice numbers. The next batch is checked against that history and flagged (as warnings you confirm, never a hard block) when: the account or IFSC changed for a known vendor; the vendor is <strong>new</strong> (double-check the account); an <strong>invoice was already paid</strong> before (possible double payment); or the amount is <strong>far above</strong> this vendor's usual. Set <strong>Large payment alert above</strong> in Payment Configuration to also flag any single payment over a chosen amount. It is all local — nothing is sent anywhere, no key needed, and it works offline. Each browser keeps its own history; <strong>Clear payment review memory</strong> resets it. The very first batch is not second-guessed, since nothing is learned yet.</dd>
           <dt>IFSC lookup</dt>
@@ -1292,8 +1291,8 @@
           <dd>Regular domestic payments</dd>
           <dt>Enrichment-1</dt>
           <dd>Supplier Invoice Number or Expense Claim ID</dd>
-          <dt>Enrichment-2</dt>
-          <dd>Purpose / narration text</dd>
+          <dt>Enrichment-2+</dt>
+          <dd>Narration (TDS detail), carried across further Enrichment fields when long</dd>
           <dt>Required <span class="req">*</span></dt>
           <dd>Debit A/C and Date of payment</dd>
         </dl>
@@ -2134,9 +2133,7 @@ function validateAll() {
       else if (!/^\d+$/.test(e.debit)) rowAdd(i, 'debit', 'warn', 'Debit A/C contains characters other than digits');
     }
 
-    var mx = enrMax();
-    if (e.enr1.length > mx) rowAdd(i, 'enr1', 'warn', 'Enrichment-1 is ' + e.enr1.length + ' characters; the payment advice may show only the first ' + mx);
-    if (e.enr2.length > mx) rowAdd(i, 'enr2', 'warn', 'Enrichment-2 is ' + e.enr2.length + ' characters; the payment advice may show only the first ' + mx + '. Shorten it');
+    if (enrichmentCells(e.enr1, e.enr2, enrMax()).overflow) rowAdd(i, 'enr2', 'warn', 'Invoice no and narration are too long even across all 20 Enrichment fields — shorten the narration');
     var moved = vendorChange(e.name, e.accNo, e.ifsc);
     if (moved) rowAdd(i, 'accNo', 'warn', vendorChangeMsg(moved));
     reviewRow(e.name, e.amount, e.enr1).forEach(function(x){ rowAdd(i, x.field, 'warn', x.msg); });
@@ -2218,9 +2215,48 @@ function shortenEnrichment(text, max) {
   return s;
 }
 
+// Narration is the TDS detail only: the "TDS ..." part of the ERP purpose, or
+// the TDS amount. The descriptive text ("Being ... self consumption") is left
+// out, since the invoice number is already Enrichment-1.
+function tdsNarration(r) {
+  var m   = String(r.purpose || '').match(/TDS\b[\s\S]*/i);
+  var tds = m ? m[0].replace(/[\s,;.\-]+$/, '').replace(/\s+/g, ' ').trim() : '';
+  if (!tds && r.tdsAmt > 0) tds = 'TDS Rs ' + Math.round(r.tdsAmt);
+  return sanitize(tds);
+}
+
 function defaultEnr2(r) {
-  var cleaned = sanitize(cleanPurpose(r.purpose)) || sanitize(r.purpose);
-  return shortenEnrichment(cleaned, enrMax());
+  return tdsNarration(r);
+}
+
+// Split text into pieces of at most `max` characters, breaking at spaces where
+// possible (a single word longer than max is hard-split).
+function chunkText(str, max) {
+  str = String(str || '').replace(/\s+/g, ' ').trim();
+  if (!str) return [];
+  if (str.length <= max) return [str];
+  var out = [], line = '';
+  str.split(' ').forEach(function(w){
+    while (w.length > max) {
+      if (line) { out.push(line); line = ''; }
+      out.push(w.slice(0, max)); w = w.slice(max);
+    }
+    if (!line) line = w;
+    else if ((line + ' ' + w).length <= max) line += ' ' + w;
+    else { out.push(line); line = w; }
+  });
+  if (line) out.push(line);
+  return out;
+}
+
+// Lay the invoice number then the narration across Enrichment_1..20 (49-column
+// row indexes 29..48), each field up to `max` characters. Longer text carries
+// over into the following fields instead of being cut off.
+function enrichmentCells(enr1, enr2, max) {
+  var chunks = chunkText(enr1, max).concat(chunkText(enr2, max));
+  var cells = [];
+  for (var k = 0; k < 20; k++) cells.push(chunks[k] || '');
+  return { cells: cells, overflow: chunks.length > 20 };
 }
 
 // ─── Batch code (maker/checker) ──────────────────────────────────────────────
@@ -2333,18 +2369,6 @@ document.querySelector('.stage-switch').addEventListener('click', function(ev){
   applyEmailStage();
   renderEmailTemplate();
 });
-
-// Batch code and who prepared / checked, as plain lines for every email form
-function signoffLines(m) {
-  var out = ['Batch code: ' + m.batch];
-  if (m.maker) out.push('Prepared by: ' + m.maker + ' (Maker)');
-  if (m.stage === 'approve' && m.checker) out.push('Checked by: ' + m.checker + ' (Checker)');
-  return out;
-}
-
-function signoffLinesHtml(m) {
-  return '<p style="color:var(--text2);">' + signoffLines(m).map(esc).join('<br>') + '</p>';
-}
 
 // ─── Vendor bank memory (this browser) ───────────────────────────────────────
 // After each download every vendor's account and IFSC are remembered; a later
@@ -2586,9 +2610,6 @@ function validateGeneric() {
     if (!IFSC_RE.test(ifsc)) rowAdd(i, 'ifsc', 'error', 'IFSC "' + f[12] + '" is not valid (11 characters, e.g. HDFC0001234)');
     if (!acc) rowAdd(i, 'accNo', 'error', 'Beneficiary account number is empty');
     else if (!/^\d+$/.test(acc)) rowAdd(i, 'accNo', 'warn', 'Beneficiary account number contains letters or symbols');
-    var mx = enrMax(), e1 = String(f[29] || ''), e2 = String(f[30] || '');
-    if (e1.length > mx) rowAdd(i, 'enr1', 'warn', 'Enrichment-1 is ' + e1.length + ' characters; the payment advice may show only the first ' + mx);
-    if (e2.length > mx) rowAdd(i, 'enr2', 'warn', 'Enrichment-2 is ' + e2.length + ' characters; the payment advice may show only the first ' + mx);
     var moved = vendorChange(name, acc, ifsc);
     if (moved) rowAdd(i, 'accNo', 'warn', vendorChangeMsg(moved));
     reviewRow(name, amount, String(f[29] || '')).forEach(function(x){ rowAdd(i, x.field, 'warn', x.msg); });
@@ -2613,7 +2634,6 @@ function refreshGeneric() {
   var lines = genericLines();
   var total = lines.reduce(function(s, f){ var a = parseAmount(f[7]); return s + (isNaN(a) ? 0 : a); }, 0);
   document.getElementById('sumAmount').textContent = lines.length ? fmtAmt(total) : '—';
-  document.getElementById('batchBadge').textContent = lines.length ? 'Batch ' + currentBatchCode() : '';
   lookupIfscs(ifscWanted);
   return v;
 }
@@ -2774,7 +2794,6 @@ function refreshDerived() {
   renderTxtPreview();
   updateDownloadState(v);
   document.getElementById('rowCount').textContent = plural(parsedRows.length, 'row');
-  document.getElementById('batchBadge').textContent = parsedRows.length ? 'Batch ' + currentBatchCode() : '';
   lookupIfscs(ifscWanted);
   document.getElementById('editBadge').classList.toggle('visible', hasEdits());
   return v;
@@ -3000,8 +3019,7 @@ function renderEmailTemplate() {
     '<div style="font-family:var(--sans);font-size:13px;line-height:1.8;color:var(--text);">' +
     '<p>Dear Sir,</p><br>' +
     '<p>Please ' + m.verb + ' below <strong>' + esc(m.fundType) + '</strong> payments</p>' +
-    '<p><strong>' + esc(m.fundType) + ' Letter No ' + esc(m.letterNo) + '</strong></p>' +
-    signoffLinesHtml(m) + '<br>' +
+    '<p><strong>' + esc(m.fundType) + ' Letter No ' + esc(m.letterNo) + '</strong></p><br>' +
     '<table style="' + tblStyle + '">' + headerRow + dataRows + totalRow + '</table>' +
     '<br><p>Thanks &amp; Regards,<br>' + esc(m.sign) + '</p>' +
     '</div>';
@@ -3019,7 +3037,6 @@ function emailPlainText(m, withSubject, withSign) {
   lines.push('');
   lines.push('Please ' + m.verb + ' below ' + m.fundType + ' payments');
   lines.push(m.fundType + ' Letter No ' + m.letterNo);
-  signoffLines(m).forEach(function(l){ lines.push(l); });
   lines.push('');
   lines.push('Vendor\t\tAmount\t\tProject\t\tPurpose');
   lines.push(Array(120).join('-'));
@@ -3046,11 +3063,10 @@ function downloadEmailXls() {
   var m = emailData();
   var wsData = [
     [m.fundType + ' Letter No ' + m.letterNo],
-    ['Date: ' + m.payDisp]
-  ].concat(signoffLines(m).map(function(l){ return [l]; })).concat([
+    ['Date: ' + m.payDisp],
     [],
     ['#', 'Vendor', 'Amount (Rs)', 'Project', 'Purpose']
-  ]);
+  ];
   m.rows.forEach(function(x, i){
     wsData.push([i + 1, x.name, x.amount, x.project, x.purposeRaw]);
   });
@@ -3101,8 +3117,7 @@ function emailHtmlForGmail(m, withSign) {
   return '<div style="' + font + '">' +
     '<p>Dear Sir,</p>' +
     '<p>Please ' + m.verb + ' below <b>' + esc(m.fundType) + '</b> payments</p>' +
-    '<p><b>' + esc(m.fundType) + ' Letter No ' + esc(m.letterNo) + '</b><br>' +
-    signoffLines(m).map(esc).join('<br>') + '</p>' +
+    '<p><b>' + esc(m.fundType) + ' Letter No ' + esc(m.letterNo) + '</b></p>' +
     '<table style="border-collapse:collapse;' + font + '">' +
       '<tr><th style="' + head + '">#</th><th style="' + head + '">Vendor</th>' +
       '<th style="' + head + 'text-align:right;">Amount (Rs)</th><th style="' + head + '">Project</th>' +
@@ -3210,8 +3225,8 @@ function buildKotakRow(r, cfg) {
   row[12] = e.ifsc;
   row[13] = e.accNo;
   row[21] = e.emails;
-  row[29] = e.enr1;
-  row[30] = e.enr2;
+  var enr = enrichmentCells(e.enr1, e.enr2, enrMax());
+  for (var c = 0; c < 20; c++) row[29 + c] = enr.cells[c];
   return row;
 }
 
@@ -3331,7 +3346,6 @@ function openConfirm(kind, v) {
                       }).join('\n')],
     ['Payment date',  dates.length === 1 ? dates[0] : dates.length + ' different: ' + dates.join(', ')],
     ['Payment types', types],
-    ['Batch code',    currentBatchCode()],
     ['File',          generic ? (fileName || stamp()) + '.txt'
                               : { xls: kotakFileName() + '.xls', txt: kotakFileName() + '.txt',
                                   both: kotakFileName() + '.xls + .txt' }[kind]],
@@ -3395,7 +3409,6 @@ function resetAll() {
   document.getElementById('editBadge').classList.remove('visible');
   document.querySelector('#previewPanel thead tr').innerHTML = ERP_THEAD;
   updateDownloadState(null);
-  document.getElementById('batchBadge').textContent = '';
 }
 
 // Refresh: clear all manual cell edits, re-render with current config
