@@ -714,7 +714,7 @@
     </div>
   </div>
   <div style="display:flex;gap:8px;align-items:center;">
-    <div class="badge">v1.17</div>
+    <div class="badge">v1.18</div>
     <button class="help-btn" onclick="toggleHelp()" title="How to use this app">? Help</button>
   </div>
 </header>
@@ -861,6 +861,12 @@
         <div id="projDebits"></div>
         <div><button type="button" class="settings-reset" id="addProjDebit">+ Add project</button></div>
         <div class="field-help">Each payment's project comes from its ERP cost center (e.g. "SAP - NFC: Main" is SAP). A listed project fills its own debit account; all other Non-FCRA projects use the Debit A/C above. Not used for FCRA.</div>
+      </div>
+      <div class="field-group full">
+        <label>Known project names <span class="cc-count" id="knownProjCount"></span></label>
+        <div id="knownProjects"></div>
+        <div><button type="button" class="settings-reset" id="addKnownProj">+ Add project</button></div>
+        <div class="field-help">The email Project column shows these names when they appear in a payment's cost centre. Kotak and Idex numbers (e.g. Kotak 3, Idex 22) are recognised automatically. Anything not listed uses the text before the first ":".</div>
       </div>
       <div class="field-group full">
         <label for="cfgExtraDebits">Other approved debit accounts (optional)</label>
@@ -1216,7 +1222,7 @@
           <li><strong>Step 2 · For final approval:</strong> the checker switches to Step 2 and sends the approval email to Amitkumar.</li>
         </ol>
         <p>Pick the step with the two buttons at the top of the panel. The <strong>Maker</strong> is Hetal Chauhan and the <strong>Checker</strong> is Purushottam Nagla for Non-FCRA or Vipin Nair for FCRA. If someone is on leave, pick another name or "Other…" and type it; Step 1's Gmail To follows the checker (type the address for Other). These choices go back to the defaults next time.</p>
-        <p>The email's Project column shows the project name read from the cost centre. It recognizes CIIE's known projects (BMGF 2, MSDF 2, Innocity Infra, MUFG, GF for TF, GF4AI, BMGF WEE, BMGF WFII, Fintech Innovations, SAP, Kotak 2/3/4, Idex 22, IIMAvericks, General, …); for anything else it uses the text before the first ":" with the - FC / - NFC marker removed.</p>
+        <p>The email's Project column shows the project name read from the cost centre. It recognizes your <strong>Known project names</strong> (edit them in Payment Configuration — add, change or remove); Kotak and Idex numbers (e.g. Kotak 3, Idex 22) are recognised automatically. Anything not listed uses the text before the first ":" with the - FC / - NFC marker removed. <strong>Restore default settings</strong> brings the list back.</p>
         <ul>
           <li><strong>To</strong> and <strong>Signature name</strong> are editable at the top of the panel and are remembered.</li>
           <li><strong>&#x2709; Draft in Gmail</strong> — opens a new Gmail draft with the To and Cc addresses and the subject filled in, and copies the formatted email (with the payment table) to your clipboard. Gmail cannot receive a table through a link, so you paste it: in the draft, <strong>triple-click</strong> the line "Triple-click this line…" and press <strong>Ctrl+V</strong> (&#x2318;V on Mac). The full email with the table replaces that line. Attach the Excel if needed, then send. Gmail keeps it in Drafts until you send it.</li>
@@ -2302,11 +2308,11 @@ document.getElementById('emailMaker').value = DEFAULT_MAKER;
 // projects anywhere in the cost centre (so "BMGF 2 - FC: xyz" -> "BMGF 2",
 // "Kotak 3 - NFC: ..." -> "Kotak 3"). For anything unlisted it falls back to
 // the text before the first ":", with the - FC / - NFC fund marker dropped.
-var KNOWN_PROJECTS = {
-  fcra:    ['BMGF WFII', 'BMGF WEE', 'BMGF 2', 'MSDF 2', 'Innocity Infra',
-            'Fintech Innovations', 'GF for TF', 'GF4AI', 'MUFG', 'General'],
-  nonfcra: ['IIMAvericks', 'SAP', 'General']
-};
+// Editable in Payment Configuration (Known project names), saved in this
+// browser and reset by Restore default settings.
+var DEFAULT_KNOWN_PROJECTS = ['BMGF 2', 'BMGF WEE', 'BMGF WFII', 'MSDF 2', 'Innocity Infra',
+  'Fintech Innovations', 'GF for TF', 'GF4AI', 'MUFG', 'SAP', 'IIMAvericks', 'General'];
+var knownProjects = DEFAULT_KNOWN_PROJECTS.slice();
 
 function normProj(s) {
   return ' ' + String(s || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim() + ' ';
@@ -2318,13 +2324,10 @@ function matchKnownProject(costCenter) {
   if (k) return 'Kotak ' + k[1];
   var ix = hay.match(/ IDEX (\d+) /);   // Idex 22 ...
   if (ix) return 'Idex ' + ix[1];
-  var lists = isFcra ? [KNOWN_PROJECTS.fcra, KNOWN_PROJECTS.nonfcra]
-                     : [KNOWN_PROJECTS.nonfcra, KNOWN_PROJECTS.fcra];
   var best = '';
-  lists.forEach(function(list){
-    list.forEach(function(name){
-      if (hay.indexOf(normProj(name)) >= 0 && name.length > best.length) best = name;
-    });
+  knownProjects.forEach(function(name){
+    name = String(name || '').trim();
+    if (name && hay.indexOf(normProj(name)) >= 0 && name.length > best.length) best = name;
   });
   return best;
 }
@@ -3582,6 +3585,39 @@ document.getElementById('addProjDebit').addEventListener('click', function(){
   inputs[inputs.length - 1].focus();
 });
 
+function renderKnownProjects() {
+  var box = document.getElementById('knownProjects');
+  box.innerHTML = knownProjects.map(function(name, i){
+    return '<div class="proj-row" style="grid-template-columns:minmax(0,1fr) auto;">' +
+      '<input type="text" class="kp-name" data-i="' + i + '" value="' + esc(name) + '" placeholder="Project name" aria-label="Project name">' +
+      '<button type="button" class="row-del" data-i="' + i + '" title="Remove this project" aria-label="Remove ' + esc(name || 'project') + '">\u2715</button>' +
+      '</div>';
+  }).join('');
+  document.getElementById('knownProjCount').textContent = '(' + knownProjects.length + ')';
+}
+
+document.getElementById('knownProjects').addEventListener('input', function(ev){
+  var t = ev.target, i = +t.getAttribute('data-i');
+  if (!t.classList.contains('kp-name') || knownProjects[i] === undefined) return;
+  knownProjects[i] = t.value;
+  saveSettings();
+  renderEmailTemplate();
+});
+document.getElementById('knownProjects').addEventListener('click', function(ev){
+  var b = ev.target.closest('.row-del');
+  if (!b) return;
+  knownProjects.splice(+b.getAttribute('data-i'), 1);
+  renderKnownProjects();
+  saveSettings();
+  renderEmailTemplate();
+});
+document.getElementById('addKnownProj').addEventListener('click', function(){
+  knownProjects.push('');
+  renderKnownProjects();
+  var inputs = document.querySelectorAll('#knownProjects .kp-name');
+  inputs[inputs.length - 1].focus();
+});
+
 function fundKey() {
   return isFcra ? 'debit_FCRA' : 'debit_NonFCRA';
 }
@@ -3596,6 +3632,7 @@ function saveSettings() {
   SAVED_FIELDS.forEach(function(id){ s[id] = document.getElementById(id).value; });
   s[fundKey()] = document.getElementById('cfgDebitAc').value;
   s.projectDebits = projectDebits;
+  s.knownProjects = knownProjects;
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch (e) {}
 }
 
@@ -3630,8 +3667,10 @@ function applySettings() {
     document.getElementById(id).value = s[id];
   });
   if (Array.isArray(s.projectDebits)) projectDebits = copyProjectDebits(s.projectDebits);
+  if (Array.isArray(s.knownProjects)) knownProjects = s.knownProjects.slice();
   renderCcChips();
   renderProjectDebits();
+  renderKnownProjects();
 }
 
 document.getElementById('resetSettingsBtn').addEventListener('click', function(){
@@ -3639,8 +3678,10 @@ document.getElementById('resetSettingsBtn').addEventListener('click', function()
   SAVED_FIELDS.forEach(function(id){ document.getElementById(id).value = DEFAULT_SETTINGS[id]; });
   document.getElementById('cfgDebitAc').value = DEFAULT_DEBIT[fundKey()];
   projectDebits = copyProjectDebits(DEFAULT_PROJECT_DEBITS);
+  knownProjects = DEFAULT_KNOWN_PROJECTS.slice();
   renderCcChips();
   renderProjectDebits();
+  renderKnownProjects();
   onConfigChange();
   showToast('Default settings restored');
 });
