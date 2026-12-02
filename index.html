@@ -714,7 +714,7 @@
     </div>
   </div>
   <div style="display:flex;gap:8px;align-items:center;">
-    <div class="badge">v1.18</div>
+    <div class="badge">v1.19</div>
     <button class="help-btn" onclick="toggleHelp()" title="How to use this app">? Help</button>
   </div>
 </header>
@@ -954,6 +954,7 @@
             <th>Debit A/C</th>
             <th>Enr-1 (Inv No)</th>
             <th>Enrichment-2 (Purpose)</th>
+            <th>Enr-3 (TDS)</th>
             <th></th>
           </tr>
         </thead>
@@ -1299,6 +1300,8 @@
           <dd>Supplier Invoice Number or Expense Claim ID</dd>
           <dt>Enrichment-2</dt>
           <dd>Purpose / narration text</dd>
+          <dt>Enrichment-3</dt>
+          <dd>TDS detail (the "TDS ..." part of the purpose, or the TDS amount), on its own line</dd>
           <dt>Required <span class="req">*</span></dt>
           <dd>Debit A/C and Date of payment</dd>
         </dl>
@@ -1942,7 +1945,7 @@ function parseExpenseClaim(rows) {
 // ─── Row values: table edits override ERP data ───────────────────────────────
 // An edit is stored as r._<field>. An emptied cell stays empty (it does not fall
 // back to the ERP value) so the checks can flag it instead of hiding it.
-var EDIT_FIELDS = ['name','ifsc','accNo','amount','date','debit','enr1','enr2'];
+var EDIT_FIELDS = ['name','ifsc','accNo','amount','date','debit','enr1','enr2','enr3'];
 var ERP_THEAD   = document.querySelector('#previewPanel thead tr').innerHTML;
 var IFSC_RE     = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 var EMAIL_RE    = /^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/;
@@ -2000,6 +2003,7 @@ function defaultValue(r, f, cfg) {
     case 'debit':  var pd = projectDebitFor(r); return pd ? pd.account.trim() : cfg.debitAc;
     case 'enr1':   return getEnr1(r);
     case 'enr2':   return defaultEnr2(r);
+    case 'enr3':   return defaultEnr3(r);
   }
   return '';
 }
@@ -2033,6 +2037,7 @@ function effRow(r, cfg) {
     debit:   String(cellValue(r, 'debit', cfg)).trim(),
     enr1:    sanitize(cellValue(r, 'enr1', cfg)),
     enr2:    sanitize(cellValue(r, 'enr2', cfg)),
+    enr3:    sanitize(cellValue(r, 'enr3', cfg)),
     emails:  buildEmails(r, cfg.emails),
   };
 }
@@ -2226,6 +2231,15 @@ function shortenEnrichment(text, max) {
 function defaultEnr2(r) {
   var cleaned = sanitize(cleanPurpose(r.purpose)) || sanitize(r.purpose);
   return shortenEnrichment(cleaned, enrMax());
+}
+
+// TDS line for Enrichment-3: the "TDS ..." part of the ERP purpose, or the TDS
+// amount. Blank when there is no TDS. Shown on its own line on the advice.
+function defaultEnr3(r) {
+  var m   = String(r.purpose || '').match(/TDS\b[\s\S]*/i);
+  var tds = m ? m[0].replace(/[\s,;.\-]+$/, '').replace(/\s+/g, ' ').trim() : '';
+  if (!tds && r.tdsAmt > 0) tds = 'TDS Rs ' + Math.round(r.tdsAmt);
+  return shortenEnrichment(sanitize(tds), enrMax());
 }
 
 // ─── Batch code (maker/checker) ──────────────────────────────────────────────
@@ -2724,7 +2738,7 @@ function renderPreview() {
   if (thead.innerHTML !== ERP_THEAD) thead.innerHTML = ERP_THEAD;
 
   if (!parsedRows.length) {
-    tbody.innerHTML = '<tr><td colspan="11" style="padding:18px;text-align:center;color:var(--text3);white-space:normal;">' +
+    tbody.innerHTML = '<tr><td colspan="12" style="padding:18px;text-align:center;color:var(--text3);white-space:normal;">' +
       'No payment rows. Upload a file, or use Undo remove.</td></tr>';
     refreshDerived();
     return;
@@ -2774,6 +2788,7 @@ function renderPreview() {
       '<td style="min-width:110px;">' + debitCell() + '</td>' +
       '<td style="min-width:140px;">' + inp('enr1',   'cell-muted') + '</td>' +
       '<td style="min-width:240px;">' + inp('enr2',   'cell-muted') + '</td>' +
+      '<td style="min-width:120px;">' + inp('enr3',   'cell-muted') + '</td>' +
       '<td><button type="button" class="row-del" title="Remove this payment" aria-label="Remove row ' + (i + 1) + '" onclick="deleteRow(' + i + ')">✕</button></td>' +
       '</tr>';
   }).join('');
@@ -3226,6 +3241,7 @@ function buildKotakRow(r, cfg) {
   row[21] = e.emails;
   row[29] = e.enr1;
   row[30] = e.enr2;
+  row[31] = e.enr3;
   return row;
 }
 
