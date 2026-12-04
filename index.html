@@ -714,7 +714,7 @@
     </div>
   </div>
   <div style="display:flex;gap:8px;align-items:center;">
-    <div class="badge">v1.19</div>
+    <div class="badge">v1.20</div>
     <button class="help-btn" onclick="toggleHelp()" title="How to use this app">? Help</button>
   </div>
 </header>
@@ -1150,7 +1150,7 @@
       <div class="help-section">
         <h3><span class="h-icon">5&#xFE0F;&#x20E3;</span> Fill the Debit Account <span class="req">*</span></h3>
         <p>The Debit A/C is filled in for you from the fund type — <strong>Non-FCRA 0711160987</strong>, <strong>FCRA 4812763856</strong> — and goes into every row. If you change it, your value is remembered for that fund type; <strong>Restore default settings</strong> brings back these accounts.</p>
-        <div class="help-tip">If you edit one row's Debit A/C in the table, that row keeps your value even if you change the configuration later. Download stays disabled while the Debit A/C is empty, or if it is not a known CIIE account (0711160987, 4812763856 or a project account). A genuine new CIIE account can be added under <strong>Other approved debit accounts</strong>.</div>
+        <div class="help-tip">If you edit one row's Debit A/C in the table, that row keeps your value even if you change the configuration later. For the CIIE client code (CIIEI), download stays disabled unless the Debit A/C is a known CIIE account (0711160987, 4812763856 or a project account); a genuine new CIIE account can be added under <strong>Other approved debit accounts</strong>. For another entity (e.g. CRIF), change the <strong>Client Code</strong> and the Debit A/C is then free to set to that entity's account.</div>
         <p><strong>Non-FCRA project accounts:</strong> some projects pay from their own account. Each payment's project is read from its ERP cost center (for example "SAP - NFC: Main" is SAP), and a listed project fills its own debit account in that row, shown in violet:</p>
         <dl class="help-grid">
           <dt>SAP</dt><dd>4849983128</dd>
@@ -2095,7 +2095,7 @@ function validateAll() {
   var usesCfgDebit = parsedRows.some(function(r){ return !isEdited(r, 'debit') && !projectDebitFor(r); });
   if (usesCfgDebit && !cfg.debitAc) {
     add(v.global, 'error', 'debit', 'Debit A/C is empty — enter it in Payment Configuration');
-  } else if (usesCfgDebit && !isKnownDebit(cfg.debitAc)) {
+  } else if (usesCfgDebit && enforceKnownDebit() && !isKnownDebit(cfg.debitAc)) {
     add(v.global, 'error', 'debit', unknownDebitMsg(cfg.debitAc));
   } else if (usesCfgDebit && !/^\d+$/.test(cfg.debitAc)) {
     add(v.global, 'warn', 'debit', 'Debit A/C "' + cfg.debitAc + '" contains characters other than digits');
@@ -2140,7 +2140,7 @@ function validateAll() {
     }
     if (isEdited(r, 'debit')) {
       if (!e.debit) rowAdd(i, 'debit', 'error', 'Debit A/C is empty');
-      else if (!isKnownDebit(e.debit)) rowAdd(i, 'debit', 'error', unknownDebitMsg(e.debit));
+      else if (enforceKnownDebit() && !isKnownDebit(e.debit)) rowAdd(i, 'debit', 'error', unknownDebitMsg(e.debit));
       else if (!/^\d+$/.test(e.debit)) rowAdd(i, 'debit', 'warn', 'Debit A/C contains characters other than digits');
     }
 
@@ -2573,6 +2573,13 @@ function isKnownDebit(acc) {
   return knownDebits().indexOf(String(acc || '').trim()) >= 0;
 }
 
+// The known-CIIE-account check applies only to CIIE's own client code (CIIEI).
+// For another entity (e.g. the CRIF client code), the Debit A/C is free to
+// change: only a valid account number is required.
+function enforceKnownDebit() {
+  return String(document.getElementById('cfgClientCode').value || '').toUpperCase().trim() === 'CIIEI';
+}
+
 function unknownDebitMsg(acc) {
   acc = String(acc || '').trim();
   if (isKnownDebit('0' + acc)) return 'Debit A/C "' + acc + '" is missing its leading zero (should be 0' + acc + ')';
@@ -2613,7 +2620,8 @@ function validateGeneric() {
     if (!d) rowAdd(i, 'date', 'error', 'Payment date "' + date + '" is not DD/MM/YYYY');
     else if (d < today) rowAdd(i, 'date', 'error', 'Payment date ' + date + ' is in the past — the bank will reject it');
     if (!debit) rowAdd(i, 'debit', 'error', 'Debit A/C is empty');
-    else if (!isKnownDebit(debit)) rowAdd(i, 'debit', 'error', unknownDebitMsg(debit));
+    else if (enforceKnownDebit() && !isKnownDebit(debit)) rowAdd(i, 'debit', 'error', unknownDebitMsg(debit));
+    else if (!/^\d+$/.test(debit)) rowAdd(i, 'debit', 'warn', 'Debit A/C contains characters other than digits');
     if (isNaN(amount)) rowAdd(i, 'amount', 'error', 'Amount "' + f[7] + '" is not a valid number');
     else if (amount <= 0) rowAdd(i, 'amount', 'error', 'Amount must be more than 0');
     if (!name) rowAdd(i, 'name', 'error', 'Beneficiary name is empty');
@@ -3548,7 +3556,7 @@ function normProject(s) {
 // The project list entry for a Non-FCRA row, matched as whole words in the
 // project part of its cost center ("SAP - NFC: Main" -> SAP); longest name first
 function projectDebitFor(r) {
-  if (isFcra) return null;
+  if (isFcra || !enforceKnownDebit()) return null;   // CIIE project accounts apply only to the CIIE client code
   var proj = normProject(extractProject(r.costCenter));
   if (!proj) return null;
   var hay = ' ' + proj + ' ';
